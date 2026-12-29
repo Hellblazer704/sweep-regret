@@ -105,22 +105,57 @@ FULL = Rule(kernel.FULL)
 OPTUNA_DEFAULT = percentile(50, 5, 0)
 
 
-def candidates(steps: np.ndarray) -> list[Rule]:
-    """The rules a report tries. Check points sit on steps that the sweep really logs."""
+def grid(steps: np.ndarray) -> dict[str, Rule]:
+    """The rules a report tries, under names that mean the same thing in every sweep.
+
+    "pct-75-15-0.05" keeps the best 75%, after 15 finished runs, from 5% of training. Check
+    points sit on steps that the sweep really logs, so on a coarse grid two names can be the
+    same rule.
+    """
 
     def at(share: float) -> int:
         target = steps[0] + share * (steps[-1] - steps[0])
         return int(steps[min(np.searchsorted(steps, target), len(steps) - 1)])
 
-    out: list[Rule] = [FULL, OPTUNA_DEFAULT]
+    out: dict[str, Rule] = {"full": FULL}
     for share in (0.0, 0.05, 0.1, 0.2, 0.33, 0.5, 0.7):
         for q in (10, 25, 50, 75, 90):
             for startup in (5, 15):
-                out.append(percentile(q, startup, at(share)))
+                out[f"pct-{q}-{startup}-{share:g}"] = percentile(q, startup, at(share))
     for share in (0.0, 0.05, 0.1, 0.2, 0.33):
         for factor in (2, 3, 4):
-            out.append(halving(max(at(share), 1), factor))
-            out.append(hyperband(max(at(share), 1), int(steps[-1]) + 1, factor))
+            first = max(at(share), 1)
+            out[f"halving-{factor}-{share:g}"] = halving(first, factor)
+            out[f"hyperband-{factor}-{share:g}"] = hyperband(first, int(steps[-1]) + 1, factor)
     for share in (0.05, 0.1, 0.2, 0.3):
-        out.append(patience(max(1, round(share * len(steps)))))
-    return list(dict.fromkeys(out))
+        out[f"patience-{share:g}"] = patience(max(1, round(share * len(steps))))
+    return out
+
+
+def parse(text: str) -> Rule:
+    """median | percentile:Q:STARTUP:WARMUP | halving:FIRST:FACTOR | hyperband:FIRST:MAX:FACTOR
+    | patience:REPORTS"""
+    name, *rest = text.lower().split(":")
+    makers = {"median": 2, "percentile": 3, "halving": 2, "hyperband": 3, "patience": 3}
+    if name == "none" and not rest:
+        return FULL
+    try:
+        x = [float(r) for r in rest]
+        if name not in makers or len(x) > makers[name]:
+            raise ValueError
+        if name == "median":
+            return percentile(50, *(int(v) for v in x))
+        if name == "percentile":
+            return percentile(x[0], *(int(v) for v in x[1:]))
+        if name == "halving":
+            return halving(*(int(v) for v in x))
+        if name == "hyperband":
+            return hyperband(*(int(v) for v in x))
+        return patience(int(x[0]), *x[1:2], *(int(v) for v in x[2:]))
+    except (ValueError, TypeError, IndexError) as err:
+        detail = f" ({err})" if str(err) else ""
+        raise ValueError(
+            f"cannot read rule {text!r}{detail}. Use median[:STARTUP[:WARMUP]], "
+            "percentile:Q[:STARTUP[:WARMUP]], halving:FIRST:FACTOR, "
+            "hyperband:FIRST:MAX_STEP[:FACTOR] or patience:REPORTS[:MIN_GAIN[:WARMUP]]"
+        ) from None
