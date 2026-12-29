@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import html
 import json
+import math
 from dataclasses import asdict
 
 from .advice import Advice, Row
@@ -116,8 +117,10 @@ document.querySelectorAll('.hit').forEach(c=>{
 
 def _chart(a: Advice) -> str:
     w, h, left, bottom, top, right = 820, 380, 56, 44, 16, 20
-    top_y = max(0.1, max(r.killed for r in a.rows))
-    top_y = min(1.0, (int(top_y * 10) + 1) / 10)
+    most = max(r.killed for r in a.rows)
+    gap = next(g for g in (0.02, 0.05, 0.1, 0.2, 0.25) if 5 * g >= most or g == 0.25)
+    ticks = max(1, math.ceil(most / gap - 1e-9))
+    top_y = ticks * gap
 
     def x(v: float) -> float:
         return left + max(v, 0.0) * (w - left - right)
@@ -129,7 +132,6 @@ def _chart(a: Advice) -> str:
         f'<svg viewBox="0 0 {w} {h}" role="img" aria-label="Compute saved against the chance of '
         'missing the best run, one dot per rule">'
     ]
-    ticks = 5
     for i in range(ticks + 1):
         v = top_y * i / ticks
         out.append(

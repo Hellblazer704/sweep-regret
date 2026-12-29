@@ -192,3 +192,12 @@ def test_errors_are_one_line(tmp_path, capsys, made_up):
     assert main(["report", str(made_up), "--mode", "min", "--metric", "x"]) == 2
     err = capsys.readouterr().err
     assert err.count("sweep-regret: ") == 3 and "Traceback" not in err
+
+
+def test_optunas_default_has_a_public_record_whatever_the_first_step_is():
+    g = np.random.default_rng(1)
+    v = np.cumsum(-g.random((30, 20)), 1)
+    s = build([Run(str(i), np.arange(1, 21) * 1000, x) for i, x in enumerate(v)])
+    a = adv.advise(s)
+    assert a.default.public == adv.record()["cost"]["pct-50-5-0"]
+    assert len(a.rows) == len({r.rule for r in a.rows})

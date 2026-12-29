@@ -148,7 +148,9 @@ def grid(steps: np.ndarray) -> dict[str, Rule]:
     for share in (0.0, 0.05, 0.1, 0.2, 0.33, 0.5, 0.7):
         for q in (10, 25, 50, 75, 90):
             for startup in (5, 15):
-                out[f"pct-{q}-{startup}-{share:g}"] = percentile(q, startup, at(share))
+                # "From the first report" is Optuna's 0, whatever step that report has.
+                warmup = at(share) if share else 0
+                out[f"pct-{q}-{startup}-{share:g}"] = percentile(q, startup, warmup)
     for share in (0.0, 0.05, 0.1, 0.2, 0.33):
         for factor in (2, 3, 4):
             first = max(at(share), 1)

@@ -1,7 +1,7 @@
 """Which rule to use next time, and how sure one past sweep can make you.
 
 Replaying a hundred rules on one sweep and taking the best-looking one flatters that rule: in
-the public sweeps used to design this, rules picked that way cost about 2.8 times what they
+the public sweeps used to design this, rules picked that way cost about 2.7 times what they
 were meant to. So each rule's cost on your sweep is averaged with its cost on
 public sweeps (record.json), and the pick must stay under half of the allowed cost.
 """

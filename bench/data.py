@@ -1,7 +1,12 @@
 """Public training curves, as Sweeps. Nothing here is redistributed; `python bench/data.py`
 downloads and converts it into data/."""
 
+import gzip
+import json
 import pickle
+import tarfile
+import urllib.request
+import zipfile
 from pathlib import Path
 
 import numpy as np
@@ -61,3 +66,44 @@ def lcbench(name: str) -> Sweep:
         "max",
         "val_accuracy",
     )
+
+
+def main() -> None:
+    ROOT.mkdir(exist_ok=True)
+    for url, name in ((PD1, "pd1.tar.gz"), (LCBENCH, "lcbench.zip")):
+        if not (ROOT / name).exists():
+            print("downloading", url, flush=True)
+            part = ROOT / (name + ".part")
+            urllib.request.urlretrieve(url, part)
+            part.rename(ROOT / name)
+    if not (ROOT / "pd1_unmatched_phase1.pkl").exists():
+        out: dict[str, list] = {}
+        with tarfile.open(ROOT / "pd1.tar.gz") as tar:
+            member = tar.extractfile("pd1/pd1_unmatched_phase1_results.jsonl.gz")
+            for line in gzip.open(member):
+                r = json.loads(line)
+                steps, values = r.get("global_step"), r.get("valid/error_rate")
+                if steps is None or values is None:
+                    steps, values = [], []
+                task = f"{r['dataset']}-{r['model']}-{r['hps.batch_size']}"
+                v = np.array([np.nan if x is None else x for x in values], float)
+                out.setdefault(task, []).append(
+                    (r["trial_dir"], r["status"], np.array(steps, float), v)
+                )
+        (ROOT / "pd1_unmatched_phase1.pkl").write_bytes(pickle.dumps(out))
+    if not (ROOT / "lc.pkl").exists():
+        with zipfile.ZipFile(ROOT / "lcbench.zip") as z:
+            raw = json.loads(z.read("data_2k_lw.json"))
+        out = {}
+        for name, runs in raw.items():
+            logs = [runs[i]["log"] for i in sorted(runs, key=int)]
+            acc, sec = (
+                np.array([x[k] for x in logs], float) for k in ("Train/val_accuracy", "time")
+            )
+            out[name] = (acc, sec, np.array([len(x["time"]) for x in logs]))
+        (ROOT / "lc.pkl").write_bytes(pickle.dumps(out))
+    print("ready:", ROOT)
+
+
+if __name__ == "__main__":
+    main()
