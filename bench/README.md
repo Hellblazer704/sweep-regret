@@ -17,7 +17,10 @@ phase `after` marks epochs trained only after the sweep, to see what a stopped r
 **Split.** PD1 by dataset: MNIST, Fashion-MNIST, CIFAR-10 and ImageNet for design; CIFAR-100, SVHN,
 WMT, LM1B and UniRef50 kept aside. LCBench by name: every third dataset for design. PD1 tasks with
 fewer than 12 evaluations per run are left out. The split was fixed before any rule was scored. The
-kept-aside half was scored once, with the method and record as they were in commit `c830915`.
+kept-aside half was scored once, with the method and record as they were in commit `c830915`. Two
+reporting fixes came later, and the table was computed again: a tie with the best run no longer counts
+as losing it, and Optuna's default is matched with its public record when the first step is not 0.
+Every pick, saving, cost and loss stayed the same.
 
 **Data.** [PD1](https://github.com/google-research/hyperbo#pd1-benchmark), Wang et al., CC BY 4.0.
 [LCBench](https://github.com/automl/LCBench), Zimmer, Lindauer and Hutter; its figshare page states no

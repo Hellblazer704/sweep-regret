@@ -6,7 +6,7 @@
 
 Google's PD1 and LCBench hold thousands of real training runs, trained to the end. We replayed
 sweeps of 80 of them with the stopping rule that Optuna uses when you don't choose one. It saved 73%
-of the compute and lost the best run 27% of the time. On a WideResNet trained on SVHN it lost it 87%
+of the compute and lost the best run 26% of the time. On a WideResNet trained on SVHN it lost it 87%
 of the time.
 
 ```
@@ -116,11 +116,11 @@ histories per sweep. A cost of 1 is what leaving out one run in ten at random wo
 
 | Rule | Compute saved | Best run lost | Mean cost | Worst cost | Over 1 |
 |---|---|---|---|---|---|
-| **Suggested** | 43% | 4.2% | **0.52** | 5.7 | 15% |
-| One fixed rule for everybody | 35% | 3.8% | 0.50 | 8.2 | **10%** |
-| Best-looking rule on your sweep | 72% | 18% | 2.47 | 14.8 | 62% |
-| Optuna's default median | 73% | 27% | 4.61 | 32.0 | 76% |
-| Optuna's default successive halving | 90% | 56% | 13.95 | 74.8 | 97% |
+| **Suggested** | 43% | 5.6% | **0.52** | 5.7 | 15% |
+| One fixed rule for everybody | 35% | 3.7% | 0.50 | 8.2 | **10%** |
+| Best-looking rule on your sweep | 72% | 17% | 2.47 | 14.8 | 62% |
+| Optuna's default median | 73% | 26% | 4.61 | 32.0 | 76% |
+| Optuna's default successive halving | 90% | 52% | 13.95 | 74.8 | 97% |
 
 - **The fixed rule is nearly as good.** `PercentilePruner(75.0, n_startup_trials=15)` with a warm-up of
   5% of the training is what the design sweeps favour with no look at your logs. Looking adds
@@ -132,8 +132,8 @@ histories per sweep. A cost of 1 is what leaving out one run in ten at random wo
   default still beat running fewer configurations in full with the same compute. On SVHN it did not:
   running a quarter of the configurations to the end was better. Whether that is worth 73% less
   compute is your call. The tool's job is to show the price.
-- **Its own forecasts are a bit rosy.** It said its picks would lose the best run 3.2% of the time.
-  It was 4.2%. The saving was off by 5 points on average.
+- **Its own forecasts are a bit rosy.** It said its picks would lose the best run 3.9% of the time.
+  It was 5.6%. The saving was off by 5 points on average.
 
 ### Live sweeps
 

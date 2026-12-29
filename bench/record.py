@@ -33,7 +33,7 @@ def truth(sweep, seed=0, runs=RUNS, workers=WORKERS):
         "keys": list(g),
         "cost": o.regret.mean(1) / unit,
         "saved": o.saved.mean(1),
-        "killed": (o.pick != o.best).mean(1),
+        "killed": (o.regret > 0).mean(1),
         "regret": o.regret.mean(1),
         "unit": unit,
     }

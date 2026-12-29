@@ -92,7 +92,8 @@ body{background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif;ma
 margin:32px auto;padding:0 16px}h1{font-size:24px;line-height:1.25;margin:0 0 6px}
 h2{font-size:16px;margin:30px 0 8px}
 p{margin:6px 0}.soft{color:var(--soft)}svg{width:100%;height:auto;display:block}
-svg text{fill:var(--soft);font-size:12px}svg text.lab{fill:var(--ink);font-size:13px}
+svg text{fill:var(--soft);font-size:12px}svg text.lab{fill:var(--ink);font-size:13px;
+paint-order:stroke;stroke:var(--bg);stroke-width:4px}
 .wrap{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
 td,th{padding:6px 10px;border-bottom:1px solid var(--line);text-align:right;font-weight:400}

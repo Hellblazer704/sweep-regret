@@ -85,7 +85,8 @@ def fashion(trial, seed):
             opt.step()
         net.eval()
         with torch.no_grad():
-            yield float((net(x[8000:]).argmax(1) != y[8000:]).float().mean())
+            error = float((net(x[8000:]).argmax(1) != y[8000:]).float().mean())
+        yield error  # outside no_grad: a paused generator would leave it switched on
 
 
 class Chars(nn.Module):
@@ -129,7 +130,8 @@ def chars(trial, seed):
         net.eval()
         with torch.no_grad():
             p = net(val[:, :-1]).transpose(1, 2)
-            yield float(nn.functional.cross_entropy(p, val[:, 1:]))
+            loss = float(nn.functional.cross_entropy(p, val[:, 1:]))
+        yield loss
 
 
 TASKS = {"fashion": fashion, "chars": chars}
