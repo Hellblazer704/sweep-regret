@@ -1,0 +1,54 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "sweep-regret"
+version = "0.1.0"
+description = "Replay your last hyperparameter sweep under early stopping rules: compute saved against the chance of killing your best run."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Srisailesh" }]
+keywords = ["hyperparameter tuning", "early stopping", "pruning", "optuna", "hyperband", "asha", "mlops"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "Intended Audience :: Science/Research",
+  "Programming Language :: Python :: 3",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = ["numpy>=1.26", "pandas>=2.1", "numba>=0.60"]
+
+[project.optional-dependencies]
+tensorboard = ["tensorboard>=2.14"]
+optuna = ["optuna>=4.0"]
+bench = ["torch>=2.2", "optuna>=4.0", "matplotlib>=3.8", "scikit-learn>=1.4"]
+dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.10", "pandas-stubs", "optuna>=4.0", "tensorboard>=2.14"]
+
+[project.scripts]
+sweep-regret = "sweepregret.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/sweepregret"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "README.md", "LICENSE", "docs"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "NPY", "RUF"]
+ignore = ["RUF001", "RUF002", "RUF003"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.mypy]
+packages = ["sweepregret"]
+ignore_missing_imports = true
+check_untyped_defs = true

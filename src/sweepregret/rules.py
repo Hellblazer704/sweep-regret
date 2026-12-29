@@ -1,0 +1,126 @@
+"""Stopping rules: what they are called, their kernel parameters, and the code to use them."""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+
+import numpy as np
+
+from . import kernel
+
+
+@dataclass(frozen=True)
+class Rule:
+    kind: int
+    a: float = 0.0
+    b: float = 0.0
+    c: float = 0.0
+    hyperband_max: int = 0  # over 0 means Hyperband brackets up to this many steps
+
+    @property
+    def params(self) -> tuple[float, float, float]:
+        return (self.a, self.b, self.c)
+
+    @property
+    def family(self) -> str:
+        if self.kind == kernel.HALVING:
+            return "hyperband" if self.hyperband_max else "halving"
+        return {kernel.FULL: "none", kernel.PERCENTILE: "percentile", kernel.PATIENCE: "patience"}[
+            self.kind
+        ]
+
+    def bracket_shares(self) -> np.ndarray:
+        """Share of runs that Optuna's Hyperband sends to each bracket."""
+        if not self.hyperband_max:
+            return np.ones(1)
+        k = math.floor(math.log(self.hyperband_max / self.a, self.b)) + 1
+        budget = [math.ceil(k * self.b ** (k - 1 - i) / (k - i)) for i in range(k)]
+        return np.array(budget, float) / sum(budget)
+
+    def __str__(self) -> str:
+        if self.kind == kernel.FULL:
+            return "run everything in full"
+        if self.kind == kernel.PERCENTILE:
+            what = "median" if self.a == 50 else f"top {self.a:g}%"
+            return f"{what}, from step {self.c:g}, after {self.b:g} finished runs"
+        if self.kind == kernel.PATIENCE:
+            return f"patience {self.a:g} reports, from step {self.c:g}"
+        if self.hyperband_max:
+            return f"Hyperband, keep 1 in {self.b:g}, first check at step {self.a:g}"
+        return f"halving, keep 1 in {self.b:g}, first check at step {self.a:g}"
+
+    def optuna(self) -> str:
+        """Code that builds this rule in Optuna."""
+        if self.kind == kernel.FULL:
+            return "optuna.pruners.NopPruner()"
+        if self.kind == kernel.PERCENTILE:
+            return (
+                f"optuna.pruners.PercentilePruner({self.a:.1f}, n_startup_trials={int(self.b)}, "
+                f"n_warmup_steps={int(self.c)})"
+            )
+        if self.kind == kernel.HALVING:
+            extra = f", bootstrap_count={int(self.c)}" if self.c else ""
+            if self.hyperband_max:
+                return (
+                    f"optuna.pruners.HyperbandPruner(min_resource={int(self.a)}, "
+                    f"max_resource={self.hyperband_max}, reduction_factor={int(self.b)}{extra})"
+                )
+            return (
+                f"optuna.pruners.SuccessiveHalvingPruner(min_resource={int(self.a)}, "
+                f"reduction_factor={int(self.b)}{extra})"
+            )
+        return (
+            f"# stop a run after {int(self.a)} reports without a gain over {self.b:g}, "
+            f"not before step {int(self.c)};\n# keep its best checkpoint and return that value\n"
+            "optuna.pruners.NopPruner()"
+        )
+
+
+def percentile(q: float = 50, startup: int = 5, warmup: int = 0) -> Rule:
+    if not 0 <= q <= 100:
+        raise ValueError("percentile must be between 0 and 100")
+    return Rule(kernel.PERCENTILE, q, startup, warmup)
+
+
+def halving(first: int = 1, factor: int = 4, bootstrap: int = 0) -> Rule:
+    if first < 1 or factor < 2:
+        raise ValueError("halving needs a first check at step 1 or later and a factor of 2 or more")
+    return Rule(kernel.HALVING, first, factor, bootstrap)
+
+
+def hyperband(first: int, max_step: int, factor: int = 3) -> Rule:
+    if first < 1 or factor < 2 or max_step < first:
+        raise ValueError("Hyperband needs 1 <= first check <= last step and a factor of 2 or more")
+    return Rule(kernel.HALVING, first, factor, 0, max_step)
+
+
+def patience(reports: int, min_gain: float = 0.0, warmup: int = 0) -> Rule:
+    if reports < 1:
+        raise ValueError("patience must be at least 1 report")
+    return Rule(kernel.PATIENCE, reports, min_gain, warmup)
+
+
+FULL = Rule(kernel.FULL)
+OPTUNA_DEFAULT = percentile(50, 5, 0)
+
+
+def candidates(steps: np.ndarray) -> list[Rule]:
+    """The rules a report tries. Check points sit on steps that the sweep really logs."""
+
+    def at(share: float) -> int:
+        target = steps[0] + share * (steps[-1] - steps[0])
+        return int(steps[min(np.searchsorted(steps, target), len(steps) - 1)])
+
+    out: list[Rule] = [FULL, OPTUNA_DEFAULT]
+    for share in (0.0, 0.05, 0.1, 0.2, 0.33, 0.5, 0.7):
+        for q in (10, 25, 50, 75, 90):
+            for startup in (5, 15):
+                out.append(percentile(q, startup, at(share)))
+    for share in (0.0, 0.05, 0.1, 0.2, 0.33):
+        for factor in (2, 3, 4):
+            out.append(halving(max(at(share), 1), factor))
+            out.append(hyperband(max(at(share), 1), int(steps[-1]) + 1, factor))
+    for share in (0.05, 0.1, 0.2, 0.3):
+        out.append(patience(max(1, round(share * len(steps)))))
+    return list(dict.fromkeys(out))
