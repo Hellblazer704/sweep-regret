@@ -74,8 +74,15 @@ class Sweep:
 
     def subset(self, idx: np.ndarray) -> Sweep:
         return Sweep(
-            [self.names[i] for i in idx], self.steps, self.values[idx], self.reported[idx],
-            self.cost[idx], self.failed[idx], self.mode, self.metric, self.cost_unit,
+            [self.names[i] for i in idx],
+            self.steps,
+            self.values[idx],
+            self.reported[idx],
+            self.cost[idx],
+            self.failed[idx],
+            self.mode,
+            self.metric,
+            self.cost_unit,
         )
 
 
@@ -178,7 +185,15 @@ def build(
         gap = float(np.median(np.diff(grid))) if t > 1 else 1.0
         raw_cost += gap if grid[0] == 0 else 0.0
     return Sweep(
-        [r.name for r in known], grid, values, reported, raw_cost,
-        np.array([r.status == FAILED for r in known]), mode, metric,
-        "seconds" if have_seconds else "steps", dropped, notes,
+        [r.name for r in known],
+        grid,
+        values,
+        reported,
+        raw_cost,
+        np.array([r.status == FAILED for r in known]),
+        mode,
+        metric,
+        "seconds" if have_seconds else "steps",
+        dropped,
+        notes,
     )

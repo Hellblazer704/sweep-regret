@@ -35,7 +35,9 @@ def _percentile(row, count, q):
 
 
 @njit(cache=True)
-def play(values, reported, length, cost, failed, steps, order, workers, kind, p, bracket, last, end):
+def play(
+    values, reported, length, cost, failed, steps, order, workers, kind, p, bracket, last, end
+):
     """Replay one sweep. Fills last[i] (columns seen) and end[i] (how run i ended).
 
     Returns (compute used, wall-clock time). p is the rule's parameters:
@@ -163,7 +165,18 @@ def play(values, reported, length, cost, failed, steps, order, workers, kind, p,
 
 @njit(parallel=True, cache=True)
 def play_many(
-    values, reported, length, cost, failed, steps, score_at, orders, workers, kinds, params, brackets
+    values,
+    reported,
+    length,
+    cost,
+    failed,
+    steps,
+    score_at,
+    orders,
+    workers,
+    kinds,
+    params,
+    brackets,
 ):
     """Every rule on every order. orders[o] lists the runs in that replay, padded with -1.
 
@@ -172,7 +185,6 @@ def play_many(
     """
     n_rules = len(kinds)
     n_orders = orders.shape[0]
-    n = values.shape[0]
     used = np.zeros((n_rules, n_orders))
     wall = np.zeros((n_rules, n_orders))
     pick = np.full((n_rules, n_orders), -1, np.int64)
@@ -187,8 +199,19 @@ def play_many(
         last = np.zeros(m, np.int64)
         end = np.zeros(m, np.int64)
         u, wl = play(
-            values[idx], reported[idx], length[idx], cost[idx], failed[idx], steps,
-            np.arange(m), workers, kinds[r], params[r], brackets[r, o, :m], last, end,
+            values[idx],
+            reported[idx],
+            length[idx],
+            cost[idx],
+            failed[idx],
+            steps,
+            np.arange(m),
+            workers,
+            kinds[r],
+            params[r],
+            brackets[r, o, :m],
+            last,
+            end,
         )
         used[r, o] = u
         wall[r, o] = wl

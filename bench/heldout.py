@@ -4,10 +4,10 @@ import sys
 from pathlib import Path
 
 import pandas as pd
-from data import PD1_HELD, lcbench_names
 from design import COLS, score, table
 
-from sweepregret.advise import record
+from data import PD1_HELD, lcbench_names
+from sweepregret.advice import record
 
 OUT = Path(__file__).resolve().parent / "results"
 if __name__ == "__main__":
@@ -24,7 +24,8 @@ if __name__ == "__main__":
         for p in parts:
             p.unlink()
         for name, x in (
-            ("all", d), ("PD1", d[~d.task.str.startswith("lcb")]),
+            ("all", d),
+            ("PD1", d[~d.task.str.startswith("lcb")]),
             ("LCBench", d[d.task.str.startswith("lcb")]),
         ):
             print(f"\n{name}: {x.task.nunique()} sweeps\n{table(x.values.tolist())[1].to_string()}")

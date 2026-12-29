@@ -1,12 +1,7 @@
 """Public training curves, as Sweeps. Nothing here is redistributed; `python bench/data.py`
 downloads and converts it into data/."""
 
-import gzip
-import json
 import pickle
-import sys
-import urllib.request
-import zipfile
 from pathlib import Path
 
 import numpy as np
@@ -19,13 +14,21 @@ LCBENCH = "https://ndownloader.figshare.com/files/21188598"
 
 # Split fixed before any rule was scored. Tasks with under 12 evaluations per run are left out.
 PD1_DEV = [
-    "mnist-max_pooling_cnn-256", "mnist-simple_cnn-256", "fashion_mnist-max_pooling_cnn-256",
-    "fashion_mnist-simple_cnn-256", "cifar10-wide_resnet-256", "imagenet-resnet-512",
+    "mnist-max_pooling_cnn-256",
+    "mnist-simple_cnn-256",
+    "fashion_mnist-max_pooling_cnn-256",
+    "fashion_mnist-simple_cnn-256",
+    "cifar10-wide_resnet-256",
+    "imagenet-resnet-512",
     "imagenet-resnet-256",
 ]
 PD1_HELD = [
-    "cifar100-wide_resnet-256", "svhn_no_extra-wide_resnet-256", "svhn_no_extra-wide_resnet-1024",
-    "translate_wmt-xformer_translate-64", "lm1b-transformer-2048", "uniref50-transformer-128",
+    "cifar100-wide_resnet-256",
+    "svhn_no_extra-wide_resnet-256",
+    "svhn_no_extra-wide_resnet-1024",
+    "translate_wmt-xformer_translate-64",
+    "lm1b-transformer-2048",
+    "uniref50-transformer-128",
 ]
 
 

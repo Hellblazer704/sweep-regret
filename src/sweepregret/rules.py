@@ -50,6 +50,33 @@ class Rule:
             return f"Hyperband, keep 1 in {self.b:g}, first check at step {self.a:g}"
         return f"halving, keep 1 in {self.b:g}, first check at step {self.a:g}"
 
+    def spec(self) -> str:
+        """The text that `parse` turns back into this rule."""
+        if self.kind == kernel.FULL:
+            return "none"
+        if self.kind == kernel.PERCENTILE:
+            return f"percentile:{self.a:g}:{int(self.b)}:{int(self.c)}"
+        if self.kind == kernel.PATIENCE:
+            return f"patience:{int(self.a)}:{self.b:g}:{int(self.c)}"
+        if self.hyperband_max:
+            return f"hyperband:{int(self.a)}:{self.hyperband_max}:{int(self.b)}"
+        return f"halving:{int(self.a)}:{int(self.b)}"
+
+    def pruner(self) -> object:
+        """The Optuna pruner itself. For patience, which Optuna lacks, one that never prunes."""
+        import optuna
+
+        x = [int(v) for v in self.params]
+        if self.kind == kernel.PERCENTILE:
+            return optuna.pruners.PercentilePruner(
+                self.a, n_startup_trials=x[1], n_warmup_steps=x[2]
+            )
+        if self.kind == kernel.HALVING and self.hyperband_max:
+            return optuna.pruners.HyperbandPruner(x[0], self.hyperband_max, x[1], x[2])
+        if self.kind == kernel.HALVING:
+            return optuna.pruners.SuccessiveHalvingPruner(x[0], x[1], bootstrap_count=x[2])
+        return optuna.pruners.NopPruner()
+
     def optuna(self) -> str:
         """Code that builds this rule in Optuna."""
         if self.kind == kernel.FULL:
@@ -151,7 +178,8 @@ def parse(text: str) -> Rule:
             return halving(*(int(v) for v in x))
         if name == "hyperband":
             return hyperband(*(int(v) for v in x))
-        return patience(int(x[0]), *x[1:2], *(int(v) for v in x[2:]))
+        gain, warmup = [*x[1:], 0.0, 0.0][:2]
+        return patience(int(x[0]), gain, int(warmup))
     except (ValueError, TypeError, IndexError) as err:
         detail = f" ({err})" if str(err) else ""
         raise ValueError(

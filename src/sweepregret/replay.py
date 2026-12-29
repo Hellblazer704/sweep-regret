@@ -49,9 +49,18 @@ def replay(
             brackets[r] = g.choice(len(shares), size=orders.shape, p=shares)
     score = sweep.score_at(keep)
     used, wall, pick, got = kernel.play_many(
-        sweep.losses(), sweep.reported, sweep.length, sweep.cost, sweep.failed, sweep.steps,
-        score, orders, workers, np.array([r.kind for r in rules]),
-        np.array([r.params for r in rules], float), brackets,
+        sweep.losses(),
+        sweep.reported,
+        sweep.length,
+        sweep.cost,
+        sweep.failed,
+        sweep.steps,
+        score,
+        orders,
+        workers,
+        np.array([r.kind for r in rules]),
+        np.array([r.params for r in rules], float),
+        brackets,
     )
     final = sweep.final(keep)
     total = np.where(sweep.length > 0, sweep.cost[np.arange(sweep.n), sweep.length - 1], 0.0)
@@ -69,8 +78,14 @@ def replay(
     with np.errstate(invalid="ignore", divide="ignore"):
         speedup = full_wall / wall
     return Outcomes(
-        rules, 1 - used / full_used, speedup, np.maximum(got - here.min(1), 0.0), pick, best,
-        final, orders,
+        rules,
+        1 - used / full_used,
+        speedup,
+        np.maximum(got - here.min(1), 0.0),
+        pick,
+        best,
+        final,
+        orders,
     )
 
 

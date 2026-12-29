@@ -7,9 +7,9 @@ import pickle
 from pathlib import Path
 
 import numpy as np
-from data import PD1_DEV, ROOT, lcbench, lcbench_names, pd1
 
-from sweepregret.advise import ALLOWED
+from data import PD1_DEV, ROOT, lcbench, lcbench_names, pd1
+from sweepregret.advice import ALLOWED
 from sweepregret.replay import draw_orders, fewer_runs, replay
 from sweepregret.rules import grid
 
@@ -30,8 +30,12 @@ def truth(sweep, seed=0, runs=RUNS, workers=WORKERS):
     o = replay(sweep, list(g.values()), draw_orders(sweep.n, runs, REPLAYS, seed), workers)
     unit = fewer_runs(o.full_scores, o.orders, np.array([ALLOWED]))[0]
     return {
-        "keys": list(g), "cost": o.regret.mean(1) / unit, "saved": o.saved.mean(1),
-        "killed": (o.pick != o.best).mean(1), "regret": o.regret.mean(1), "unit": unit,
+        "keys": list(g),
+        "cost": o.regret.mean(1) / unit,
+        "saved": o.saved.mean(1),
+        "killed": (o.pick != o.best).mean(1),
+        "regret": o.regret.mean(1),
+        "unit": unit,
     }
 
 

@@ -83,8 +83,19 @@ def ours(sweep, rule, workers, name):
         # The kernel sizes its tables from the largest bracket in use.
     last, end = np.zeros(sweep.n, np.int64), np.zeros(sweep.n, np.int64)
     kernel.play(
-        sweep.losses(), sweep.reported, sweep.length, sweep.cost, sweep.failed, sweep.steps,
-        np.arange(sweep.n), workers, rule.kind, np.array(rule.params, float), bracket, last, end,
+        sweep.losses(),
+        sweep.reported,
+        sweep.length,
+        sweep.cost,
+        sweep.failed,
+        sweep.steps,
+        np.arange(sweep.n),
+        workers,
+        rule.kind,
+        np.array(rule.params, float),
+        bracket,
+        last,
+        end,
     )
     return last, end
 
@@ -117,5 +128,7 @@ def test_every_run_stops_where_optuna_stops_it(rule, workers, seed):
 
 
 def test_the_comparison_is_not_empty():
-    stopped = sum(int((ours(random_sweep(s), r, 4, "s")[1] == 1).sum()) for s in range(6) for r in RULES)
+    stopped = sum(
+        int((ours(random_sweep(s), r, 4, "s")[1] == 1).sum()) for s in range(6) for r in RULES
+    )
     assert stopped > 500

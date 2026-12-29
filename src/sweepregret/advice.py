@@ -44,6 +44,8 @@ class Row:
     cost: float  # the two combined; 1 is the allowed cost
     safe: bool = False
     dull: float = 0.0  # regret of saving as much by running fewer configurations
+    this_sweep: float | None = None  # chance of missing your best run, had all your runs used it
+    loss: float = 0.0  # cost in the metric's units
 
 
 @dataclass
@@ -61,7 +63,7 @@ class Advice:
     notes: list[str] = field(default_factory=list)
 
 
-def _late_bloomers(sweep: Sweep, best: np.ndarray, orders: np.ndarray) -> float:
+def _slow_starters(sweep: Sweep, best: np.ndarray, orders: np.ndarray) -> float:
     col = max(0, round(0.2 * (len(sweep.steps) - 1)))
     x = sweep.score_at("best")[:, col]
     x = np.where(np.isnan(x), np.inf, x)
@@ -119,26 +121,53 @@ def advise(
         # The record is in units of the default allowance. It says nothing about your own.
         seen = public["cost"].get(key) if key and tolerance is None else None
         cost = here if seen is None else weight * here + (1 - weight) * seen
-        killed = float((o.pick[r] != o.best).mean())
+        killed = float(((o.regret[r] > 0) | np.isnan(o.regret[r])).mean())
         if key in public["killed"]:
             killed = weight * killed + (1 - weight) * public["killed"][key]
         if x == FULL:
             cost = 0.0
         rows.append(
             Row(
-                x, key, float(o.saved[r].mean()), float(np.nanmedian(o.speedup[r])),
-                killed, float(mean[r]), here, seen, float(cost),
-                bool(cost <= MARGIN) and (key is not None), float(dull[r]),
+                x,
+                key,
+                float(o.saved[r].mean()),
+                float(np.nanmedian(o.speedup[r])),
+                killed,
+                float(mean[r]),
+                here,
+                seen,
+                float(cost),
+                bool(cost <= MARGIN) and (key is not None),
+                float(dull[r]),
             )
         )
     pick = max((r for r in rows if r.safe), key=lambda r: r.saved)
+    for row in rows:
+        row.loss = row.cost * allowed
     b = int(np.nanargmin(final))
+    # The same sweep again, all of it, in many arrival orders. A description, not a forecast.
+    shown = {id(r): r for r in (pick, rows[todo.index(OPTUNA_DEFAULT)])}
+    if rule is not None:
+        shown[id(rows[todo.index(rule)])] = rows[todo.index(rule)]
+    some = list(shown.values())
+    again = replay(
+        sweep, [r.rule for r in some], draw_orders(sweep.n, sweep.n, 200, seed), workers, keep, seed
+    )
+    for row, missed in zip(some, (again.regret > 0) | np.isnan(again.regret), strict=True):
+        row.this_sweep = float(missed.mean())
     sign = 1.0 if sweep.mode == "min" else -1.0
     advice = Advice(
-        rows, pick, rows[todo.index(OPTUNA_DEFAULT)],
-        rows[todo.index(rule)] if rule is not None else None, allowed, usable,
-        len(np.unique(o.best)), _late_bloomers(sweep, o.best, orders), sweep.names[b],
-        sign * float(final[b]), list(sweep.notes),
+        rows,
+        pick,
+        rows[todo.index(OPTUNA_DEFAULT)],
+        rows[todo.index(rule)] if rule is not None else None,
+        allowed,
+        usable,
+        len(np.unique(o.best)),
+        _slow_starters(sweep, o.best, orders),
+        sweep.names[b],
+        sign * float(final[b]),
+        list(sweep.notes),
     )
     if len(sweep.steps) < 8:
         advice.notes.append(
