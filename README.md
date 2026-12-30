@@ -106,8 +106,10 @@ print(advice.pick.rule.optuna(), advice.pick.saved, advice.pick.killed)
 ```
 
 **Use a sweep that ran in full.** Runs that were already stopped are left out, because nobody knows
-how they would have ended. A CSV without a status column gets the same treatment for runs that end
-early.
+how they would have ended. Any
+run that ends before the longest ones, by more than one report, counts as stopped, whatever its status says. If fewer than 16
+are left, there is no report, and if a fifth or more were left out, a warning: survivors make every rule
+look safe. `--short-runs finished` turns this off, for runs that differ in length on purpose.
 
 ## Results
 

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import sqlite3
-from collections import Counter
 from contextlib import closing
 from pathlib import Path
 
@@ -57,22 +56,29 @@ def _pick(columns: list[str], wanted: str | None, usual: tuple[str, ...], what: 
 
 
 def mark_short_runs(runs: list[Run], as_status: str = STOPPED) -> int:
-    """Without a recorded status, a run that ends well before the others is suspect.
+    """A run that ends before the longest ones is suspect, whatever the log calls it.
 
     One that ends in NaN diverged. Any other was probably stopped by someone, and is marked
     `as_status`. Returns how many were marked.
+
+    The full length is that of the second-longest run, so one odd run does not set it. The most
+    common length would not do: in a sweep that was pruned, most runs end at the first check.
+    A run may miss it by one report, or by less than its own reporting interval.
     """
-    ends = [r.steps[-1] for r in runs if len(r.steps)]
+    logged = [np.unique(r.steps[np.isfinite(r.steps)]) for r in runs]
+    ends = sorted(x[-1] for x in logged if len(x))
     if not ends:
         return 0
-    typical = Counter(ends).most_common(1)[0][0]
+    full = ends[-2] if len(ends) > 2 else ends[-1]
+    gaps = [float(np.median(np.diff(x))) if len(x) > 1 else np.nan for x in logged]
+    usual = float(np.nanmedian(gaps)) if np.isfinite(gaps).any() else 0.0
     marked = 0
-    for r in runs:
-        if not len(r.steps) or r.status != FINISHED:
+    for r, x, gap in zip(runs, logged, gaps, strict=True):
+        if not len(x) or r.status != FINISHED:
             continue
         if not np.isfinite(r.values[-1]):
             r.status = FAILED
-        elif r.steps[-1] < 0.9 * typical:
+        elif x[-1] + 1.5 * (gap if np.isfinite(gap) else usual) < full:
             r.status = as_status
             marked += 1
     return marked
@@ -148,8 +154,7 @@ def read_csv(
         runs.append(
             Run(str(name), s[good], v[good], t, _status(g[status].iloc[-1]) if status else FINISHED)
         )
-    if status is None:
-        mark_short_runs(runs, short_runs)
+    mark_short_runs(runs, short_runs)
     return runs, metric
 
 
@@ -235,7 +240,9 @@ def read_optuna(storage: str, study: str | None = None) -> tuple[list[Run], str]
     return runs, "max" if s.direction.name == "MAXIMIZE" else "min"
 
 
-def read_mlflow(path: str | Path, metric: str, experiment: str | None = None) -> list[Run]:
+def read_mlflow(
+    path: str | Path, metric: str, experiment: str | None = None, short_runs: str = STOPPED
+) -> list[Run]:
     """Read MLflow's SQLite file directly, so MLflow need not be installed."""
     if not Path(path).is_file():
         raise ValueError(f"no file {path}")
@@ -253,7 +260,7 @@ def read_mlflow(path: str | Path, metric: str, experiment: str | None = None) ->
             raise ValueError(f"no values for {metric!r}. Metrics found: {', '.join(keys)}")
     d = pd.DataFrame(rows, columns=["id", "name", "status", "step", "value", "nan"])
     d.loc[d.nan == 1, "value"] = np.nan
-    return [
+    runs = [
         Run(
             f"{g.name.iloc[0] or 'run'} ({str(k)[:8]})",
             g.step.to_numpy(float),
@@ -263,3 +270,10 @@ def read_mlflow(path: str | Path, metric: str, experiment: str | None = None) ->
         )
         for k, g in d.groupby("id", sort=False)
     ]
+    for r in runs:
+        # An exception ends an MLflow run as FAILED, and a pruned trial is an exception. Unless
+        # the metric itself broke, nobody knows how the run would have ended.
+        if r.status == FAILED and np.isfinite(r.values[-1]):
+            r.status = STOPPED
+    mark_short_runs(runs, short_runs)
+    return runs

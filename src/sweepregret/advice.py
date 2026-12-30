@@ -92,7 +92,14 @@ def advise(
     final = sweep.final(keep)
     usable = int(np.isfinite(final).sum())
     if usable < MIN_RUNS:
-        raise ValueError(f"only {usable} runs have a result; at least {MIN_RUNS} are needed")
+        why = (
+            f" {sweep.dropped} others ended early and were left out: a sweep that was already "
+            "pruned cannot show what pruning costs. If they did end as planned, use "
+            "--short-runs finished."
+            if sweep.dropped
+            else ""
+        )
+        raise ValueError(f"only {usable} runs have a result; at least {MIN_RUNS} are needed.{why}")
     public = record() if public is None else public
     named = grid(sweep.steps)
     keys: list[str | None] = list(named)

@@ -64,8 +64,9 @@ It describes the past sweep and forecasts nothing.
 
 - A repeated step means the run restarted: the later line wins.
 - A run ending in NaN diverged. It costs compute, can never win, and does not count as finished.
-- Without a status, a run ending before 90% of the usual length is taken as stopped and left out.
-  `--short-runs` changes that.
+- A run ending more than one report before the full length is taken as stopped and left out. The full length is the
+  second-longest run's. We first used the most common length, and a pruned sweep passed as a complete one:
+  there, most runs end at the first check. `--short-runs` changes what such runs count as.
 - If runs log at different steps, they are compared at up to 100 shared steps, each with its latest
   value by then, and the report says so. Optuna would silently not compare such runs at all.
 

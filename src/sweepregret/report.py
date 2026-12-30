@@ -37,6 +37,7 @@ def text(sweep: Sweep, a: Advice) -> str:
         f"{a.n} runs with a result, up to {len(sweep.steps)} reports each. {sweep.metric}, "
         f"{better} is better.",
         f"Best run: {a.best_run} ({a.best_score:.5g})",
+        *(f"Note: {note}" for note in sweep.notes),
         "",
         f"{'':18}{'compute':>9}{'misses the':>12}{'expected':>11}{'your best run':>15}",
         f"{'':18}{'saved':>9}{'best run':>12}{'loss':>11}{'missed*':>15}",
@@ -61,7 +62,7 @@ def text(sweep: Sweep, a: Advice) -> str:
         "",
         f"One sweep can differ: 8 of 10 replays of the suggested rule saved {between(a.pick)}.",
     ]
-    for note in a.notes:
+    for note in a.notes[len(sweep.notes) :]:
         lines += ["", f"Note: {note}"]
     return "\n".join(lines)
 
@@ -99,7 +100,7 @@ CSS = """
 body{background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif;max-width:860px;
 margin:32px auto;padding:0 16px}h1{font-size:24px;line-height:1.25;margin:0 0 6px}
 h2{font-size:16px;margin:30px 0 8px}
-p{margin:6px 0}.soft{color:var(--soft)}svg{width:100%;height:auto;display:block}
+p{margin:6px 0}.warn{border-left:3px solid var(--s2);padding-left:10px}.soft{color:var(--soft)}svg{width:100%;height:auto;display:block}
 svg text{fill:var(--soft);font-size:12px}svg text.lab{fill:var(--ink);font-size:13px;
 paint-order:stroke;stroke:var(--bg);stroke-width:4px}
 .wrap{overflow-x:auto}
@@ -209,12 +210,14 @@ def as_html(sweep: Sweep, a: Advice) -> str:
         f"<td>{pct(r.killed)}</td><td>{num(r.loss)}</td><td>{num(r.dull)}</td></tr>"
         for r in sorted(a.rows, key=lambda r: -r.saved)
     )
-    notes = "".join(f"<p>{e(n)}</p>" for n in a.notes)
+    first = "".join(f'<p class="warn">{e(n)}</p>' for n in sweep.notes)
+    notes = "".join(f"<p>{e(n)}</p>" for n in a.notes[len(sweep.notes) :])
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>Sweep regret: {e(sweep.metric)}</title><style>{CSS}</style></head><body>
 <h1>{e(head)}</h1>
 <p class="soft">{a.n} runs, {e(sweep.metric)}. Best run: {e(a.best_run)} ({a.best_score:.5g}).</p>
+{first}
 <h2>What each stopping rule saves, and how often it misses the best run</h2>
 {_chart(a)}
 <div class="wrap"><table><tr><th>Rule</th><th>Compute saved</th><th>Misses the best run</th>

@@ -34,7 +34,7 @@ def load(source: str, a: argparse.Namespace) -> Sweep:
     if "experiments" in tables and "metrics" in tables:
         if metric is None:
             raise ValueError("choose the metric with --metric")
-        runs = readers.read_mlflow(path, metric, a.study)
+        runs = readers.read_mlflow(path, metric, a.study, a.short_runs)
     elif "://" in source or "trials" in tables or path.suffix in (".journal", ".log"):
         runs, direction = readers.read_optuna(source, a.study)
         mode = mode or direction
@@ -111,7 +111,7 @@ def _parser() -> argparse.ArgumentParser:
         "--short-runs",
         choices=["stopped", "finished", "failed"],
         default="stopped",
-        help="what runs are that end early without a status (default: stopped, so left out)",
+        help="what runs are that end before the longest (default: stopped, so left out)",
     )
     t = shared.add_argument_group("the question")
     t.add_argument("--rule", help="also judge this rule, e.g. percentile:25:5:10 or halving:3:4")

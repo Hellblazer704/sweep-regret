@@ -127,8 +127,14 @@ def build(
     if dropped:
         notes.append(
             f"{dropped} of {len(clean)} runs had already been stopped early. Nobody knows how they "
-            "would have ended, so they are left out."
+            "would have ended, so they are left out. If they did end as planned, use "
+            "--short-runs finished."
         )
+        if dropped >= 0.2 * len(clean):
+            notes.append(
+                "This sweep was pruned, and the runs left are the ones that survived. That makes "
+                "every stopping rule look safer than it is. Use a sweep that ran in full."
+            )
     known = [r for r in known if len(r.steps)]
     if not known:
         raise ValueError("no run has any logged values for this metric")

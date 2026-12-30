@@ -1,9 +1,11 @@
 import sqlite3
 
 import numpy as np
+import pandas as pd
 import pytest
 
-from sweepregret import readers
+from sweepregret import kernel, readers, rules
+from sweepregret.cli import main
 from sweepregret.curves import FAILED, FINISHED, STOPPED, Run, build
 
 
@@ -112,6 +114,8 @@ def test_mlflow_file(tmp_path):
         INSERT INTO experiments VALUES (1, 'x');
         INSERT INTO runs VALUES ('aaaaaaaaaa','one','FINISHED','active',1),('bbbbbbbbbb','two','KILLED','active',1),
           ('cccccccccc','gone','FINISHED','deleted',1);
+        INSERT INTO runs VALUES ('dddddddddd','pruned','FAILED','active',1);
+        INSERT INTO metrics VALUES ('l',2,1,'dddddddddd',1,0);
         INSERT INTO metrics VALUES ('l',3,1,'aaaaaaaaaa',1,0),('l',0,1,'aaaaaaaaaa',2,1),('l',9,1,'bbbbbbbbbb',1,0),
           ('l',9,1,'cccccccccc',1,0);
         """
@@ -120,8 +124,9 @@ def test_mlflow_file(tmp_path):
     db.close()
     runs = readers.read_mlflow(f, "l")
     assert [(r.name, r.status) for r in runs] == [
-        ("one (aaaaaaaa)", FINISHED),
+        ("one (aaaaaaaa)", FAILED),
         ("two (bbbbbbbb)", STOPPED),
+        ("pruned (dddddddd)", STOPPED),
     ]
     assert np.isnan(runs[0].values[1])
 
@@ -163,3 +168,81 @@ def test_fractional_steps_are_counted():
 def test_bad_input_is_refused(runs):
     with pytest.raises(ValueError):
         build(runs)
+
+
+def pruned_log(rule, n=80, seed=0):
+    """The log that exists after a sweep of full curves was run under `rule`."""
+    g = np.random.default_rng(seed)
+    x = np.arange(1, 41)
+    v = (
+        g.normal(0.4, 0.05, (n, 1))
+        + np.exp(-x / g.uniform(2, 14, (n, 1)))
+        + g.normal(0, 0.01, (n, 40))
+    )
+    s = build([Run(str(i), x, y) for i, y in enumerate(v)])
+    last, end = np.zeros(n, np.int64), np.zeros(n, np.int64)
+    kernel.play(
+        s.losses(),
+        s.reported,
+        s.length,
+        s.cost,
+        s.failed,
+        s.steps,
+        np.arange(n),
+        4,
+        rule.kind,
+        np.array(rule.params, float),
+        np.zeros(n, np.int64),
+        last,
+        end,
+    )
+    assert (last < 40).sum() > n / 2
+    return [(i, t + 1, v[i, t]) for i in range(n) for t in range(last[i])], int((last == 40).sum())
+
+
+@pytest.mark.parametrize(
+    "rule",
+    [rules.OPTUNA_DEFAULT, rules.halving(1, 4), rules.halving(1, 2), rules.halving(4, 3)],
+    ids=str,
+)
+@pytest.mark.parametrize("n", [80, 600])
+@pytest.mark.parametrize("status", ["", "finished"])
+def test_a_pruned_sweep_does_not_pass_as_a_full_one(tmp_path, capsys, rule, n, status):
+    rows, finished = pruned_log(rule, n)
+    f = tmp_path / "a.csv"
+    head = "run,epoch,loss" + (",state" if status else "")
+    f.write_text(
+        "\n".join([head] + [",".join(map(str, r)) + (f",{status}" if status else "") for r in rows])
+    )
+    runs, _ = readers.read_csv(f)
+    assert sum(r.status == FINISHED for r in runs) == finished
+    code = main(["report", str(f), "--mode", "min"])
+    out = capsys.readouterr()
+    if finished < 16:
+        assert code == 2 and "already pruned" in out.err
+    else:
+        assert code == 0 and "This sweep was pruned" in out.out
+
+
+def test_tensorboard_and_wide_exports_use_the_same_check(tmp_path):
+    rows, finished = pruned_log(rules.OPTUNA_DEFAULT)
+    d = pd.DataFrame(rows, columns=["run", "Step", "v"]).pivot(
+        index="Step", columns="run", values="v"
+    )
+    d.columns = [f"r{c} - loss" for c in d.columns]
+    d.reset_index().to_csv(tmp_path / "w.csv", index=False)
+    runs, _ = readers.read_csv(tmp_path / "w.csv")
+    assert sum(r.status == FINISHED for r in runs) == finished
+
+
+def test_one_overlong_run_does_not_set_the_length():
+    runs = [
+        Run(str(i), np.arange(1, 11 + 20 * (i == 0)), np.ones(10 + 20 * (i == 0)))
+        for i in range(20)
+    ]
+    assert readers.mark_short_runs(runs) == 0
+
+
+def test_runs_with_other_batch_sizes_are_complete():
+    runs = [Run(str(b), np.arange(b, 1001, b), np.ones(1000 // b)) for b in (30, 70, 100, 100)]
+    assert readers.mark_short_runs(runs) == 0
