@@ -8,10 +8,11 @@ from pathlib import Path
 
 import numpy as np
 
-from data import PD1_DEV, ROOT, lcbench, lcbench_names, pd1
 from sweepregret.advice import ALLOWED
 from sweepregret.replay import draw_orders, fewer_runs, replay
 from sweepregret.rules import grid
+
+from data import PD1_DEV, ROOT, lcbench, lcbench_names, pd1
 
 RUNS, REPLAYS, WORKERS = 80, 400, 4
 

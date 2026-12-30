@@ -5,10 +5,11 @@ import pickle
 import sys
 
 import numpy as np
-from record import dev_tasks, load, truth
+
+from sweepregret.advice import advise
 
 from data import ROOT
-from sweepregret.advice import advise
+from record import dev_tasks, load, truth
 
 
 def family(task):

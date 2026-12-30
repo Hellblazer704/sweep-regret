@@ -4,10 +4,11 @@ import sys
 from pathlib import Path
 
 import pandas as pd
-from design import COLS, score, table
+
+from sweepregret.advice import record
 
 from data import PD1_HELD, lcbench_names
-from sweepregret.advice import record
+from design import COLS, score, table
 
 OUT = Path(__file__).resolve().parent / "results"
 if __name__ == "__main__":
