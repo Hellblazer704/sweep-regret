@@ -105,11 +105,11 @@ advice = advise(sweep, workers=8)
 print(advice.pick.rule.optuna(), advice.pick.saved, advice.pick.killed)
 ```
 
-**Use a sweep that ran in full.** Runs that were already stopped are left out, because nobody knows
-how they would have ended. Any
-run that ends before the longest ones, by more than one report, counts as stopped, whatever its status says. If fewer than 16
-are left, there is no report, and if a fifth or more were left out, a warning: survivors make every rule
-look safe. `--short-runs finished` turns this off, for runs that differ in length on purpose.
+**Use a sweep that ran in full.** Nobody knows how a stopped run would have ended, so stopped runs are
+left out. Any run that ends before the longest ones, by more than one report, counts as stopped, whatever
+its status says. With fewer than 16 runs left there is no report. If a fifth or more were left out, the
+report starts with a warning, because the survivors make every rule look safe. `--short-runs finished`
+turns this off, for runs that differ in length on purpose.
 
 ## Results
 
@@ -129,7 +129,8 @@ histories per sweep. A cost of 1 is what leaving out one run in ten at random wo
   5% of the training is what the design sweeps favour with no look at your logs. Looking adds
   about 8 points of saving at the same mean cost. On the 23 LCBench sweeps the fixed rule was safer
   (cost 0.16 against 0.46, 35% saved against 46%). On the 6 PD1 sweeps it was worse (1.83 against
-  0.77) at the same saving.
+  0.77) at the same saving, and on SVHN with batch size 256 it lost the best run about half of the time
+  (48%).
 - **A lost best run is often a small loss.** On SVHN the default's 87% cost 0.18 points of error on
   average, on ImageNet (a design sweep) 0.30 to 0.35 points, on CIFAR-100 0.44. In 27 of the 29 sweeps the
   default still beat running fewer configurations in full with the same compute. On SVHN it did not:
@@ -137,6 +138,11 @@ histories per sweep. A cost of 1 is what leaving out one run in ten at random wo
   compute is your call. The tool's job is to show the price.
 - **Its own forecasts are a bit rosy.** It said its picks would lose the best run 3.9% of the time.
   It was 5.6%. The saving was off by 2.5 points on average.
+- **On a single sweep the promised miss rate can be far too low.** The worst case above is an SVHN history:
+  6% promised, 35% lost. A later check by this project, on 480 new runs of a small CNN on CIFAR-100, found
+  the same. The picks promised 3 to 4% and lost the best run 14.5% of the time on average, up to 38%.
+  The loss there was 0.10 points of error on average. On two other new sweeps, KMNIST and DBpedia, it was
+  under 0.5%. Read a low miss rate as "probably fine", not as a guarantee.
 
 ### Live sweeps
 
