@@ -100,7 +100,9 @@ CSS = """
 body{background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif;max-width:860px;
 margin:32px auto;padding:0 16px}h1{font-size:24px;line-height:1.25;margin:0 0 6px}
 h2{font-size:16px;margin:30px 0 8px}
-p{margin:6px 0}.warn{border-left:3px solid var(--s2);padding-left:10px}.soft{color:var(--soft)}svg{width:100%;height:auto;display:block}
+p{margin:6px 0}
+.warn{border-left:3px solid var(--s2);padding-left:10px}
+.soft{color:var(--soft)}svg{width:100%;height:auto;display:block}
 svg text{fill:var(--soft);font-size:12px}svg text.lab{fill:var(--ink);font-size:13px;
 paint-order:stroke;stroke:var(--bg);stroke-width:4px}
 .wrap{overflow-x:auto}

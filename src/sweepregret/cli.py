@@ -152,11 +152,11 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         sweep = load(a.source, a)
         said: Advice = advise(sweep, a.workers, a.tolerance, a.keep, rule, a.next_runs, seed=a.seed)
-        print(report.text(sweep, said))
         if a.html:
             a.html.write_text(report.as_html(sweep, said), encoding="utf-8")
         if a.json:
             a.json.write_text(report.as_json(sweep, said) + "\n", encoding="utf-8")
+        print(report.text(sweep, said))
         return 0
     except (ValueError, RuntimeError, OSError, sqlite3.Error) as err:
         print(f"sweep-regret: {err}", file=sys.stderr)
