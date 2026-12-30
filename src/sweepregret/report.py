@@ -61,6 +61,7 @@ def text(sweep: Sweep, a: Advice) -> str:
     lines += [
         "",
         f"One sweep can differ: 8 of 10 replays of the suggested rule saved {between(a.pick)}.",
+        CAUTION,
     ]
     for note in a.notes[len(sweep.notes) :]:
         lines += ["", f"Note: {note}"]
@@ -192,6 +193,13 @@ def _colours(a: Advice) -> list[str]:
     return ["--s2", "--s1"] if len(headline_rows(a)) == 2 else ["--s2", "--s3", "--s1"]
 
 
+# The worst of the 29 kept-aside sweeps in bench/results/heldout.csv.
+CAUTION = (
+    "The chance of missing the best run is an estimate and can be far too low: in our tests the "
+    "worst case was 6% promised, 35% missed."
+)
+
+
 def as_html(sweep: Sweep, a: Advice) -> str:
     e = html.escape
     d = a.default
@@ -228,6 +236,7 @@ def as_html(sweep: Sweep, a: Advice) -> str:
 come from random halves of your runs and from 19 public sweeps. The last column replays all your
 runs in 200 random arrival orders. One sweep can differ: 8 of 10 replays of the suggested rule saved
 {between(a.pick)}.</p>
+<p>{CAUTION}</p>
 <h2>Use the suggested rule in Optuna</h2><pre>{e(a.pick.rule.optuna())}</pre>
 <p>Saving the same compute by running fewer configurations would lose {num(a.pick.dull)}, against
 {num(a.pick.loss)} with this rule.</p>

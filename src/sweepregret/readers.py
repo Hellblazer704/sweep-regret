@@ -128,6 +128,8 @@ def read_csv(
     if metric is None:
         known = (run_col, step_col, seconds, status, *TIME_COLUMNS, "status", "state")
         left = [c for c in cols if c not in known and pd.api.types.is_numeric_dtype(d[c])]
+        if not left:
+            raise ValueError("no numeric metric column found. Is there text in the metric column?")
         if len(left) != 1:
             raise ValueError(f"choose the metric with --metric. Numeric columns: {', '.join(left)}")
         metric = left[0]

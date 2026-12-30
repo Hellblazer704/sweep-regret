@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "sweep-regret"
-version = "0.1.0"
+version = "0.1.1"
 description = "Replay your last hyperparameter sweep under early stopping rules: compute saved against the chance of killing your best run."
 readme = "README.md"
 requires-python = ">=3.10"

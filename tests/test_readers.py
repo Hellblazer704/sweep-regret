@@ -221,7 +221,7 @@ def test_a_pruned_sweep_does_not_pass_as_a_full_one(tmp_path, capsys, rule, n, s
     if finished < 16:
         assert code == 2 and "already pruned" in out.err
     else:
-        assert code == 0 and "This sweep was pruned" in out.out
+        assert code == 0 and "This sweep looks pruned" in out.out
 
 
 def test_tensorboard_and_wide_exports_use_the_same_check(tmp_path):
@@ -246,3 +246,10 @@ def test_one_overlong_run_does_not_set_the_length():
 def test_runs_with_other_batch_sizes_are_complete():
     runs = [Run(str(b), np.arange(b, 1001, b), np.ones(1000 // b)) for b in (30, 70, 100, 100)]
     assert readers.mark_short_runs(runs) == 0
+
+
+def test_text_in_the_metric_column_is_named(tmp_path):
+    p = tmp_path / "s.csv"
+    p.write_text("run,epoch,loss\na,1,0.5\na,2,oops\nb,1,0.4\nb,2,0.3\n")
+    with pytest.raises(ValueError, match="text in the metric column"):
+        readers.read_csv(p)

@@ -132,7 +132,7 @@ def build(
         )
         if dropped >= 0.2 * len(clean):
             notes.append(
-                "This sweep was pruned, and the runs left are the ones that survived. That makes "
+                "This sweep looks pruned, and the runs left are the ones that survived. That makes "
                 "every stopping rule look safer than it is. Use a sweep that ran in full."
             )
     known = [r for r in known if len(r.steps)]
