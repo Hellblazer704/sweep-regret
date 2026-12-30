@@ -7,6 +7,7 @@ from sweepregret import advice as adv
 from sweepregret import kernel, report, rules
 from sweepregret.cli import demo, main
 from sweepregret.curves import Run, build
+from sweepregret.readers import read_csv
 from sweepregret.replay import draw_orders, fewer_runs, replay
 
 
@@ -201,3 +202,11 @@ def test_optunas_default_has_a_public_record_whatever_the_first_step_is():
     a = adv.advise(s)
     assert a.default.public == adv.record()["cost"]["pct-50-5-0"]
     assert len(a.rows) == len({r.rule for r in a.rows})
+
+
+def test_bigger_sweeps_save_more_and_the_pick_does_not_depend_on_it(made_up):
+    s = build(read_csv(made_up)[0])
+    small, big = (adv.advise(s, next_runs=n) for n in (20, 200))
+    assert small.default.saved < big.default.saved
+    assert small.pick.rule == big.pick.rule
+    assert big.pick.saved_low < big.pick.saved < big.pick.saved_high

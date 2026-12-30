@@ -16,7 +16,7 @@ from importlib import resources
 import numpy as np
 
 from .curves import Sweep
-from .replay import draw_orders, fewer_runs, replay
+from .replay import draw_next, draw_orders, fewer_runs, replay
 from .rules import FULL, OPTUNA_DEFAULT, Rule, grid
 
 RECORD_RUNS = 80  # the public record weighs as much as this many of your runs
@@ -35,7 +35,7 @@ def record() -> dict[str, dict[str, float]]:
 class Row:
     rule: Rule
     key: str | None
-    saved: float  # share of compute, in sweeps drawn from yours
+    saved: float  # share of compute, in a new sweep of the planned size
     speedup: float
     killed: float  # chance that you do not end up with the best run, combined like cost
     regret: float  # mean loss in the metric's units
@@ -46,6 +46,9 @@ class Row:
     dull: float = 0.0  # regret of saving as much by running fewer configurations
     this_sweep: float | None = None  # chance of missing your best run, had all your runs used it
     loss: float = 0.0  # cost in the metric's units
+    saved_low: float = 0.0  # 8 of 10 new sweeps save between these two
+    saved_high: float = 0.0
+    saved_half: float = 0.0  # share saved in the half-size replays; the pick goes by this
 
 
 @dataclass
@@ -76,6 +79,7 @@ def advise(
     tolerance: float | None = None,
     keep: str = "best",
     rule: Rule | None = None,
+    next_runs: int | None = None,
     replays: int = 300,
     seed: int = 0,
     public: dict[str, dict[str, float]] | None = None,
@@ -101,6 +105,18 @@ def advise(
     finite = np.isfinite(np.where(orders >= 0, final[orders], np.nan)).any(1)
     orders = orders[finite]
     o = replay(sweep, todo, orders, workers, keep, seed)
+    # Savings grow with the size of the sweep, because a rule waits for its first finished runs.
+    # They do not depend on who wins, so they are measured at the size you plan.
+    if next_runs is not None and next_runs < 2:
+        raise ValueError("the next sweep needs at least 2 runs")
+    later = replay(
+        sweep,
+        todo,
+        draw_next(sweep.n, next_runs or sweep.n, replays, seed + 2),
+        workers,
+        keep,
+        seed,
+    )
     regret = o.regret.copy()
     # A replay in which nothing survived at all loses everything there was to lose.
     worst = np.nanmax(final) - np.nanmin(final)
@@ -114,7 +130,7 @@ def advise(
         raise ValueError("every run ends with the same score, so there is nothing to choose")
     weight = usable / (usable + RECORD_RUNS)
     mean = regret.mean(1)
-    dull = fewer_runs(final, orders, o.saved.mean(1))
+    dull = fewer_runs(final, orders, later.saved.mean(1))
     rows = []
     for r, (key, x) in enumerate(zip(keys, todo, strict=True)):
         here = float(mean[r] / allowed)
@@ -130,8 +146,8 @@ def advise(
             Row(
                 x,
                 key,
-                float(o.saved[r].mean()),
-                float(np.nanmedian(o.speedup[r])),
+                float(later.saved[r].mean()),
+                float(np.nanmedian(later.speedup[r])),
                 killed,
                 float(mean[r]),
                 here,
@@ -141,9 +157,13 @@ def advise(
                 float(dull[r]),
             )
         )
-    pick = max((r for r in rows if r.safe), key=lambda r: r.saved)
-    for row in rows:
+    for row, half in zip(rows, o.saved.mean(1), strict=True):
+        row.saved_half = float(half)
+    pick = max((r for r in rows if r.safe), key=lambda r: r.saved_half)
+    spread = np.quantile(later.saved, [0.1, 0.9], axis=1)
+    for r, row in enumerate(rows):
         row.loss = row.cost * allowed
+        row.saved_low, row.saved_high = float(spread[0, r]), float(spread[1, r])
     b = int(np.nanargmin(final))
     # The same sweep again, all of it, in many arrival orders. A description, not a forecast.
     shown = {id(r): r for r in (pick, rows[todo.index(OPTUNA_DEFAULT)])}

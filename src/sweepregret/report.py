@@ -19,6 +19,10 @@ def pct(x: float | None) -> str:
     return "-" if x is None else f"{100 * x:.0f}%"
 
 
+def between(r: Row) -> str:
+    return f"{pct(r.saved_low)} to {pct(r.saved_high)}"
+
+
 def headline_rows(a: Advice) -> list[tuple[str, Row]]:
     out = [("Optuna's default", a.default)]
     if a.yours is not None and a.yours is not a.default:
@@ -52,6 +56,10 @@ def text(sweep: Sweep, a: Advice) -> str:
         "",
         "In Optuna:",
         "  " + a.pick.rule.optuna().replace("\n", "\n  "),
+    ]
+    lines += [
+        "",
+        f"One sweep can differ: 8 of 10 replays of the suggested rule saved {between(a.pick)}.",
     ]
     for note in a.notes:
         lines += ["", f"Note: {note}"]
@@ -211,9 +219,10 @@ def as_html(sweep: Sweep, a: Advice) -> str:
 {_chart(a)}
 <div class="wrap"><table><tr><th>Rule</th><th>Compute saved</th><th>Misses the best run</th>
 <th>Expected loss</th><th>Your best run missed</th></tr>{body}</table></div>
-<p class="soft">The first three figures are for a new sweep like this one, half its size. The
-chances and losses combine your runs with 19 public sweeps. The last column replays all your runs
-in 200 random arrival orders.</p>
+<p class="soft">The first three figures are for a new sweep like this one. The chances and losses
+come from random halves of your runs and from 19 public sweeps. The last column replays all your
+runs in 200 random arrival orders. One sweep can differ: 8 of 10 replays of the suggested rule saved
+{between(a.pick)}.</p>
 <h2>Use the suggested rule in Optuna</h2><pre>{e(a.pick.rule.optuna())}</pre>
 <p>Saving the same compute by running fewer configurations would lose {num(a.pick.dull)}, against
 {num(a.pick.loss)} with this rule.</p>

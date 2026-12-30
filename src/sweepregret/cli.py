@@ -68,16 +68,19 @@ def demo(path: Path, seed: int = 0) -> None:
 
 def check(old: Sweep, new: Sweep, a: argparse.Namespace, rule: Rule | None) -> str:
     """What the report on `old` said, against the same rules replayed on `new`."""
-    said = advise(old, a.workers, a.tolerance, a.keep, rule, seed=a.seed)
+    said = advise(old, a.workers, a.tolerance, a.keep, rule, new.n, seed=a.seed)
     rows = report.headline_rows(said)
     orders = draw_orders(new.n, min(new.n, max(old.n // 2, 8)), 300, a.seed)
-    was = replay(new, [r.rule for _, r in rows], orders, a.workers, a.keep, a.seed)
+    todo = [r.rule for _, r in rows]
+    was = replay(new, todo, orders, a.workers, a.keep, a.seed)
+    every = draw_orders(new.n, new.n, 300, a.seed)
+    spent = replay(new, todo, every, a.workers, a.keep, a.seed)
     lines = [f"{'':18}{'compute saved':>18}{'misses the best':>18}{'loss':>18}"]
     lines += [f"{'':18}" + f"{'said':>10}{'was':>8}" * 3]
     for i, (name, r) in enumerate(rows):
         missed = float(((was.regret[i] > 0) | np.isnan(was.regret[i])).mean())
         lines.append(
-            f"{name:18}{report.pct(r.saved):>10}{report.pct(float(was.saved[i].mean())):>8}"
+            f"{name:18}{report.pct(r.saved):>10}{report.pct(float(spent.saved[i].mean())):>8}"
             f"{report.pct(r.killed):>10}{report.pct(missed):>8}"
             f"{report.num(r.loss):>10}{report.num(float(np.nanmean(was.regret[i]))):>8}"
         )
@@ -113,6 +116,7 @@ def _parser() -> argparse.ArgumentParser:
     t = shared.add_argument_group("the question")
     t.add_argument("--rule", help="also judge this rule, e.g. percentile:25:5:10 or halving:3:4")
     t.add_argument("--workers", type=int, default=4, help="runs trained at once (default 4)")
+    t.add_argument("--next-runs", type=int, help="runs in your next sweep (default: as many)")
     t.add_argument("--tolerance", type=float, help="acceptable mean loss, in the metric's units")
     t.add_argument(
         "--keep",
@@ -147,7 +151,7 @@ def main(argv: list[str] | None = None) -> int:
             print(check(load(a.old, a), load(a.new, a), a, rule))
             return 0
         sweep = load(a.source, a)
-        said: Advice = advise(sweep, a.workers, a.tolerance, a.keep, rule, seed=a.seed)
+        said: Advice = advise(sweep, a.workers, a.tolerance, a.keep, rule, a.next_runs, seed=a.seed)
         print(report.text(sweep, said))
         if a.html:
             a.html.write_text(report.as_html(sweep, said), encoding="utf-8")

@@ -66,4 +66,17 @@ we would not have guessed:
 
 ## Trying it live
 
-LIVE_WRITEUP
+We trained two small models, a CNN and a GRU. 80 runs each in full, then twelve new sweeps with the rule
+live in Optuna. We finished every stopped run afterwards to see what it would have become.
+
+The first attempt crashed. Our training loops were Python generators that yielded inside
+`torch.no_grad()`. Pausing a stopped run left gradients switched off for the next one. Worth knowing if
+you ever park a training loop.
+
+Then the savings came out higher than predicted. We had predicted them on half-size sweeps, where the
+wait for the first finished runs weighs more. Predicted at the right size, 10 of 12 sweeps fell in the
+range.
+
+And nobody lost a best run, not even with the default rule. We had hoped to show it failing live. With an
+expected one in five per sweep, six sweeps without a loss is unremarkable, and two small models are not
+a WideResNet. The evidence for the losses is the replay of thousands of public runs, not these twelve.

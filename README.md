@@ -43,8 +43,8 @@ both instead of guessing.
 ```
                     compute  misses the   expected  your best run
                       saved    best run       loss        missed*
-Optuna's default        61%         55%    0.00074            88%
-Suggested               20%          5%    2.4e-05             7%
+Optuna's default        74%         55%    0.00074            88%
+Suggested               31%          5%    2.4e-05             7%
 
 Optuna's default: median, from step 0, after 5 finished runs
 Suggested:        top 75%, from step 7000, after 15 finished runs
@@ -90,6 +90,7 @@ sweep-regret report mlflow.db --metric val_loss --mode min
 
 sweep-regret report runs.csv --mode min --rule halving:2:3      # judge the rule you use now
 sweep-regret report runs.csv --mode min --tolerance 0.002       # set the acceptable loss yourself
+sweep-regret report runs.csv --mode min --next-runs 200         # the next sweep is bigger
 sweep-regret check last_month.csv this_month.csv --mode min     # was the report right?
 ```
 
@@ -133,13 +134,31 @@ histories per sweep. A cost of 1 is what leaving out one run in ten at random wo
   running a quarter of the configurations to the end was better. Whether that is worth 73% less
   compute is your call. The tool's job is to show the price.
 - **Its own forecasts are a bit rosy.** It said its picks would lose the best run 3.9% of the time.
-  It was 5.6%. The saving was off by 5 points on average.
+  It was 5.6%. The saving was off by 2.5 points on average.
 
 ### Live sweeps
 
-LIVE_PLACEHOLDER
+A replay is still a replay. So we trained two small models for real: a CNN on Fashion-MNIST and a GRU on
+Shakespeare, 25 epochs each. First 80 runs in full, to get the suggestion. Then six new sweeps of 60 runs
+with it live in Optuna, and six with Optuna's default, 4 processes each. After every sweep we finished
+the stopped runs, to know what they would have become.
 
-**Speed:** SPEED_PLACEHOLDER
+| Task | Rule | Predicted saving, 8 of 10 | Live saving, three sweeps | Best run lost |
+|---|---|---|---|---|
+| CNN | Suggested | 37% (26 to 47%) | 23%, 36%, 44% | 0 of 3 |
+| CNN | Optuna's default | 66% (57 to 75%) | 69%, 66%, 73% | 0 of 3 |
+| GRU | Suggested | 33% (19 to 50%) | 46%, 28%, 46% | 0 of 3 |
+| GRU | Optuna's default | 65% (55 to 74%) | 73%, 50%, 72% | 0 of 3 |
+
+- The savings hold: 10 of 12 sweeps fell in the range, and averages were off by at most 7 points.
+- **The default lost nothing here.** The report gave it a 1 in 5 chance per sweep, so none in six
+  happens about one time in four. Twelve sweeps can check savings. They can't check rare losses.
+- These sweeps changed the tool. It first predicted savings for a sweep half as big, which was too low,
+  because a rule waits for its first finished runs. It now uses the size you plan, and the table above
+  shows predictions made that way, after the fact.
+
+**Speed:** 1.9 s for a report on 80 runs with 40 reports each (median of 3; 4 virtual cores of an Intel Xeon at
+2.1 GHz, 16 GB, Python 3.12). The very first run also compiles, which takes about 10 s.
 
 Reproduce with [bench/README.md](bench/README.md). The data is downloaded, not included.
 
@@ -169,8 +188,8 @@ Reproduce with [bench/README.md](bench/README.md). The data is downloaded, not i
 
 - The replay copies Optuna's odd corners, such as judging a run by its best value but against the
   others' value at the same step. A cleaner rule would be a different rule from the one you run.
-- Half-size replays let different runs win, at the price of describing a smaller sweep. In bigger
-  sweeps eager rules lose the best run more often.
+- Losses come from half-size replays, which let different runs win, at the price of describing a smaller
+  sweep. In bigger sweeps eager rules lose the best run more often. Savings use the size you plan.
 - Numba makes 300 replays of 105 rules take seconds, but adds a large dependency.
 
 ## Later

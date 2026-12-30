@@ -39,7 +39,7 @@ def score(tasks, runs, histories=6, public=None, workers=4, seed=5):
             past = sweep.subset(p[runs * h : runs * (h + 1)])
             a = advise(past, workers=workers, public=record, replays=200, seed=h)
             named = [r for r in a.rows if r.key]
-            b = max((r for r in named if r.here <= 1), key=lambda r: r.saved)
+            b = max((r for r in named if r.here <= 1), key=lambda r: r.saved_half)
             for how, k, said in (
                 ("advice", at[a.pick.key], a.pick),
                 ("best on your sweep", at[b.key], b),

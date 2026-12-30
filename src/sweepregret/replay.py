@@ -11,6 +11,11 @@ from .curves import Sweep
 from .rules import Rule
 
 
+def draw_next(n: int, runs: int, replays: int, seed: int) -> np.ndarray:
+    """`replays` new sweeps of `runs` runs, each run drawn at random from the n we have."""
+    return np.random.default_rng(seed).integers(0, n, (replays, runs)).astype(np.int64)
+
+
 @dataclass
 class Outcomes:
     """One row per rule, one column per replay."""

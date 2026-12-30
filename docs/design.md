@@ -53,6 +53,10 @@ history alone at several strictness levels, the record alone, a weighted average
 Bayes estimate with noise measured per rule. At equal cost, history alone saved the most and was over
 the allowed cost about half the time. The average was as good as the Bayes version and is one line.
 
+**Savings** depend on the size of the sweep and not on who wins, so the report measures them on 300 new
+sweeps of the size you plan, with runs drawn at random from yours. Step 4 still compares savings in the
+halves, as it did when the kept-aside sweeps were scored.
+
 **The last column of the report** replays your whole sweep in 200 orders and does not use the record.
 It describes the past sweep and forecasts nothing.
 
